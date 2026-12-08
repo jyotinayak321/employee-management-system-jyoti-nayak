@@ -1,13 +1,19 @@
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import './App.css'
+
+const API_URL = 'http://localhost:5000/api/employees'
 
 function App() {
   const [employees, setEmployees] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [apiError, setApiError] = useState('')
+
   const [search, setSearch] = useState('')
   const [showModal, setShowModal] = useState(false)
   const [editId, setEditId] = useState(null)
   const [message, setMessage] = useState('')
+  const [saving, setSaving] = useState(false)
 
   const [form, setForm] = useState({
     name: '',
@@ -15,6 +21,32 @@ function App() {
     designation: ''
   })
 
+  // Fetch employees from MongoDB
+  useEffect(() => {
+    const fetchEmployees = async () => {
+      try {
+        const response = await fetch(API_URL)
+
+        if (!response.ok) {
+          throw new Error('Failed to fetch employees.')
+        }
+
+        const data = await response.json()
+        setEmployees(data)
+        setApiError('')
+      } catch (error) {
+        setApiError(
+          'Unable to connect to the backend. Please check whether the server is running.'
+        )
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    fetchEmployees()
+  }, [])
+
+  // Search employees
   const filteredEmployees = useMemo(() => {
     return employees.filter((employee) =>
       `${employee.name} ${employee.email} ${employee.designation}`
@@ -23,6 +55,7 @@ function App() {
     )
   }, [employees, search])
 
+  // Handle form inputs
   const handleChange = (e) => {
     setForm({
       ...form,
@@ -30,14 +63,20 @@ function App() {
     })
   }
 
+  // Open add employee modal
   const openAddModal = () => {
     setEditId(null)
-    setForm({ name: '', email: '', designation: '' })
+    setForm({
+      name: '',
+      email: '',
+      designation: ''
+    })
     setMessage('')
     setShowModal(true)
   }
 
-  const handleSubmit = (e) => {
+  // Add or update employee
+  const handleSubmit = async (e) => {
     e.preventDefault()
 
     const name = form.name.trim()
@@ -56,59 +95,104 @@ function App() {
       return
     }
 
-    const duplicateEmail = employees.some(
-      (emp) =>
-        emp.email.toLowerCase() === email.toLowerCase() &&
-        emp.id !== editId
-    )
-
-    if (duplicateEmail) {
-      setMessage('This email address already exists.')
-      return
-    }
-
-    const employeeData = {
-      id: editId || Date.now(),
-      name,
-      email,
-      designation
-    }
-
-    if (editId) {
-      setEmployees((prev) =>
-        prev.map((emp) =>
-          emp.id === editId ? employeeData : emp
-        )
-      )
-    } else {
-      setEmployees((prev) => [...prev, employeeData])
-    }
-
-    setShowModal(false)
+    setSaving(true)
     setMessage('')
-    setEditId(null)
-    setForm({ name: '', email: '', designation: '' })
+
+    try {
+      const employeeData = {
+        name,
+        email,
+        designation
+      }
+
+      const response = await fetch(
+        editId ? `${API_URL}/${editId}` : API_URL,
+        {
+          method: editId ? 'PUT' : 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(employeeData)
+        }
+      )
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.message || 'Something went wrong.')
+      }
+
+      if (editId) {
+        setEmployees((prev) =>
+          prev.map((employee) =>
+            employee._id === editId ? data : employee
+          )
+        )
+      } else {
+        setEmployees((prev) => [...prev, data])
+      }
+
+      setShowModal(false)
+      setEditId(null)
+      setForm({
+        name: '',
+        email: '',
+        designation: ''
+      })
+      setApiError('')
+
+    } catch (error) {
+      setMessage(error.message)
+    } finally {
+      setSaving(false)
+    }
   }
 
+  // Edit employee
   const handleEdit = (employee) => {
-    setEditId(employee.id)
+    setEditId(employee._id)
+
     setForm({
       name: employee.name,
       email: employee.email,
       designation: employee.designation
     })
+
     setMessage('')
     setShowModal(true)
   }
 
-  const handleDelete = (id) => {
-    if (window.confirm('Are you sure you want to delete this employee?')) {
+  // Delete employee
+  const handleDelete = async (id) => {
+    const confirmed = window.confirm(
+      'Are you sure you want to delete this employee?'
+    )
+
+    if (!confirmed) return
+
+    try {
+      const response = await fetch(`${API_URL}/${id}`, {
+        method: 'DELETE'
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.message || 'Failed to delete employee.')
+      }
+
       setEmployees((prev) =>
-        prev.filter((emp) => emp.id !== id)
+        prev.filter((employee) => employee._id !== id)
       )
+
+      setApiError('')
+
+    } catch (error) {
+      setApiError(error.message)
     }
   }
 
+  // Generate employee initials
   const getInitials = (name) => {
     return name
       .split(' ')
@@ -127,7 +211,9 @@ function App() {
       <aside className="sidebar">
         <div className="brand">
           <div className="brand-icon">E</div>
-          <span>Employ<span className="brand-light">IQ</span></span>
+          <span>
+            Employ<span className="brand-light">IQ</span>
+          </span>
         </div>
 
         <p className="nav-label">WORKSPACE</p>
@@ -136,6 +222,7 @@ function App() {
           <a href="#dashboard" className="nav-item active">
             <span>▦</span> Dashboard
           </a>
+
           <a href="#employees" className="nav-item">
             <span>♙</span> Employees
           </a>
@@ -152,10 +239,12 @@ function App() {
 
           <div className="profile">
             <div className="profile-avatar">JN</div>
+
             <div className="profile-info">
               <strong>Admin User</strong>
               <span>Administrator</span>
             </div>
+
             <span className="profile-menu">•••</span>
           </div>
         </div>
@@ -164,6 +253,7 @@ function App() {
       {/* Main Dashboard */}
       <main className="main-content" id="dashboard">
 
+        {/* Topbar */}
         <header className="topbar">
           <div>
             <p className="breadcrumb">Workspace / Dashboard</p>
@@ -171,11 +261,14 @@ function App() {
           </div>
 
           <div className="topbar-right">
-            <div className="date-label">Employee Management</div>
+            <div className="date-label">
+              Employee Management
+            </div>
             <div className="top-avatar">JN</div>
           </div>
         </header>
 
+        {/* Welcome Section */}
         <section className="welcome-section">
           <div>
             <h2>Welcome back, Admin! 👋</h2>
@@ -213,7 +306,11 @@ function App() {
               <span>Departments</span>
               <div className="stat-icon purple">▦</div>
             </div>
-            <h2>{new Set(employees.map(e => e.designation.toLowerCase())).size.toString().padStart(2, '0')}</h2>
+            <h2>
+              {new Set(
+                employees.map((e) => e.designation.toLowerCase())
+              ).size.toString().padStart(2, '0')}
+            </h2>
             <p>Unique designations</p>
           </div>
 
@@ -223,12 +320,16 @@ function App() {
               <div className="stat-icon orange">✦</div>
             </div>
             <h2>{employees.length ? '01' : '00'}</h2>
-            <p>{employees.length ? 'Latest record available' : 'No records yet'}</p>
+            <p>
+              {employees.length
+                ? 'Latest record available'
+                : 'No records yet'}
+            </p>
           </div>
 
         </section>
 
-        {/* Employee Table */}
+        {/* Employee Directory */}
         <section className="employee-section" id="employees">
 
           <div className="section-heading">
@@ -236,11 +337,23 @@ function App() {
               <h2>Employee Directory</h2>
               <p>Manage and organize your team members.</p>
             </div>
+
             <span className="employee-count">
               {employees.length} Employees
             </span>
           </div>
 
+          {/* API Error */}
+          {apiError && (
+            <p
+              className="form-error"
+              style={{ margin: '0 25px 15px' }}
+            >
+              {apiError}
+            </p>
+          )}
+
+          {/* Search */}
           <div className="table-toolbar">
             <div className="search-box">
               <span>⌕</span>
@@ -253,6 +366,7 @@ function App() {
             </div>
           </div>
 
+          {/* Employee Table */}
           <div className="table-wrapper">
             <table>
               <thead>
@@ -266,20 +380,34 @@ function App() {
               </thead>
 
               <tbody>
-                {filteredEmployees.length === 0 ? (
+                {loading ? (
+                  <tr>
+                    <td colSpan="5" className="empty-state">
+                      Loading employees...
+                    </td>
+                  </tr>
+                ) : filteredEmployees.length === 0 ? (
                   <tr>
                     <td colSpan="5" className="empty-state">
                       <div className="empty-icon">♙</div>
+
                       <strong>
-                        {search ? 'No matching employees' : 'No employees yet'}
+                        {search
+                          ? 'No matching employees'
+                          : 'No employees yet'}
                       </strong>
+
                       <p>
                         {search
                           ? 'Try searching with another keyword.'
                           : 'Start building your team by adding your first employee.'}
                       </p>
+
                       {!search && (
-                        <button className="empty-add-btn" onClick={openAddModal}>
+                        <button
+                          className="empty-add-btn"
+                          onClick={openAddModal}
+                        >
                           + Add your first employee
                         </button>
                       )}
@@ -287,17 +415,19 @@ function App() {
                   </tr>
                 ) : (
                   filteredEmployees.map((employee, index) => (
-                    <tr key={employee.id}>
+                    <tr key={employee._id}>
                       <td>
                         <div className="employee-info">
                           <div
                             className="employee-avatar"
                             style={{
-                              backgroundColor: colors[index % colors.length]
+                              backgroundColor:
+                                colors[index % colors.length]
                             }}
                           >
                             {getInitials(employee.name)}
                           </div>
+
                           <strong>{employee.name}</strong>
                         </div>
                       </td>
@@ -329,7 +459,7 @@ function App() {
                           <button
                             className="icon-btn delete"
                             title="Delete employee"
-                            onClick={() => handleDelete(employee.id)}
+                            onClick={() => handleDelete(employee._id)}
                           >
                             ♲
                           </button>
@@ -342,12 +472,14 @@ function App() {
             </table>
           </div>
 
+          {/* Table Footer */}
           <div className="table-footer">
             Showing {filteredEmployees.length} of {employees.length} employees
           </div>
 
         </section>
 
+        {/* Footer */}
         <footer className="footer">
           © 2026 EmployIQ. Employee Management System.
         </footer>
@@ -356,14 +488,23 @@ function App() {
 
       {/* Add/Edit Modal */}
       {showModal && (
-        <div className="modal-overlay" onClick={() => setShowModal(false)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="modal-overlay"
+          onClick={() => setShowModal(false)}
+        >
+          <div
+            className="modal"
+            onClick={(e) => e.stopPropagation()}
+          >
 
             <div className="modal-heading">
               <div>
-                <h2>{editId ? 'Edit Employee' : 'Add New Employee'}</h2>
+                <h2>
+                  {editId ? 'Edit Employee' : 'Add New Employee'}
+                </h2>
                 <p>Enter the employee information below.</p>
               </div>
+
               <button
                 className="close-btn"
                 onClick={() => setShowModal(false)}
@@ -372,7 +513,10 @@ function App() {
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="employee-form">
+            <form
+              onSubmit={handleSubmit}
+              className="employee-form"
+            >
 
               <label>Employee Name</label>
               <input
@@ -404,7 +548,9 @@ function App() {
                 required
               />
 
-              {message && <p className="form-error">{message}</p>}
+              {message && (
+                <p className="form-error">{message}</p>
+              )}
 
               <div className="modal-actions">
                 <button
@@ -415,8 +561,16 @@ function App() {
                   Cancel
                 </button>
 
-                <button type="submit" className="primary-btn">
-                  {editId ? 'Save Changes' : 'Add Employee'}
+                <button
+                  type="submit"
+                  className="primary-btn"
+                  disabled={saving}
+                >
+                  {saving
+                    ? 'Saving...'
+                    : editId
+                      ? 'Save Changes'
+                      : 'Add Employee'}
                 </button>
               </div>
 
