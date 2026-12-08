@@ -4,13 +4,8 @@
 &#x20; \<strong>A Full-Stack MERN Application for Employee Record Management\</strong>
 \</p>
 
-\<p align="center">
-&#x20; \<img src="[https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black](https://img.shields.io/badge/React-19-61DAFB?logo=react\&logoColor=black)" />
-&#x20; \<img src="[https://img.shields.io/badge/Node.js-Backend-339933?logo=node.js&logoColor=white](https://img.shields.io/badge/Node.js-Backend-339933?logo=node.js\&logoColor=white)" />
-&#x20; \<img src="[https://img.shields.io/badge/Express.js-API-000000?logo=express](https://img.shields.io/badge/Express.js-API-000000?logo=express)" />
-&#x20; \<img src="[https://img.shields.io/badge/MongoDB-Database-47A248?logo=mongodb&logoColor=white](https://img.shields.io/badge/MongoDB-Database-47A248?logo=mongodb\&logoColor=white)" />
-&#x20; \<img src="[https://img.shields.io/badge/License-Educational-blue](https://img.shields.io/badge/License-Educational-blue)" />
-\</p>
+<img width="956" height="423" alt="image" src="https://github.com/user-attachments/assets/967485ad-33a2-439b-b190-2130efd37195" />
+
 
 ---
 
